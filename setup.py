@@ -9,7 +9,7 @@ package_name = 'san_de9_autonom'
 setup(
     name=package_name,
     version='0.0.0',
-    packages=find_packages(exclude=['test']),
+    packages=find_packages(exclude=['test', 'experiments']),
     data_files=[
         (
             'share/ament_index/resource_index/packages',
@@ -20,6 +20,7 @@ setup(
             os.path.join('share', package_name, 'launch'),
             glob('launch/*.launch.py'),
         ),
+        (os.path.join('share', package_name, 'rviz'), glob('rviz/*.rviz')),
     ],
     install_requires=['setuptools'],
     zip_safe=True,
