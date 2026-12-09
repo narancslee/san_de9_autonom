@@ -14,13 +14,12 @@ course, and controlled stop at an unreachable goal.
 ## Build and run
 
 Requires ROS 2 Humble, colcon and rosdep (initialized and updated).
-The current review version is on the `autonomous-navigation` branch.
 
 ```bash
 source /opt/ros/humble/setup.bash
 mkdir -p ~/ros2_ws/src
 cd ~/ros2_ws/src
-git clone --branch autonomous-navigation https://github.com/narancslee/san_de9_autonom.git
+git clone https://github.com/narancslee/san_de9_autonom.git
 cd ~/ros2_ws
 rosdep install --from-paths src/san_de9_autonom --ignore-src -r -y
 colcon build --packages-select san_de9_autonom --symlink-install
