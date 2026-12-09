@@ -5,6 +5,7 @@ Sánta Roland · Széchenyi István University (2026/27/1)
 Course: [Autonóm járművek és robotok programozása (GKNB_AUTM078)](https://sze-info.github.io/ajr/).
 
 [![ROS 2 Humble](https://img.shields.io/badge/ROS_2-Humble-34aec5)](https://docs.ros.org/en/humble/)
+[![ROS 2 validation](https://github.com/narancslee/san_de9_autonom/actions/workflows/ros2-validation.yml/badge.svg?branch=main)](https://github.com/narancslee/san_de9_autonom/actions/workflows/ros2-validation.yml)
 
 **ENG:** A simulated differential-drive robot visits planar waypoints and
 avoids static circular obstacles using LiDAR and odometry. The project
@@ -82,8 +83,23 @@ Omit `rviz:=true` for headless operation; add `start_delay:=3.0` to
 view the initial scene before motion starts. Other launch parameters
 include `goal_y` and `avoidance:=false` for the direct-controller baseline.
 
-Available worlds: `clear`, `single`, `double`, `offset`, `slalom`,
-`gap`, `cluster`, `blocked_goal`.
+### Launch arguments
+
+| Argument | Type | Default | Meaning |
+| --- | --- | --- | --- |
+| `goal_x` | float | `5.0` | Target x in metres |
+| `goal_y` | float | `0.0` | Target y in metres |
+| `waypoints` | string | empty | Ordered `x,y;x,y` route in metres; overrides the single target |
+| `world` | string | `clear` | `clear`, `single`, `double`, `offset`, `slalom`, `gap`, `cluster`, `blocked_goal` |
+| `avoidance` | bool | `true` | Enable reactive obstacle avoidance; false selects direct control |
+| `algorithm` | string | `contour` | `contour` or `sector` |
+| `mission_timeout` | float | `60.0` | Positive mission deadline in seconds, from the first accepted sensor pair |
+| `sensor_timeout` | float | `0.5` | Positive freshness deadline in seconds after the last accepted pair |
+| `rviz` | bool | `false` | Start the configured RViz display |
+| `start_delay` | float | `0.0` | Controller start delay in seconds (nonnegative) |
+
+List the launch arguments with
+`ros2 launch san_de9_autonom autonomous_demo.launch.py --show-args`.
 
 ## Architecture
 
@@ -177,6 +193,18 @@ python3 test/check_fault_handling.py
 Final verification from a fresh clone: 12 unit tests, 16 headless ROS 2
 checks and four graphical RViz demonstrations passed. The results are
 simulation measurements, not certification for physical robot operation.
+
+### Automated headless validation
+
+The [GitHub Actions workflow](.github/workflows/ros2-validation.yml)
+runs on pushes and pull requests to main. It uses a ROS 2 Humble base
+container to run the 12 unit tests, regenerate the 16 deterministic
+comparison cases and check both CSVs byte-for-byte, then build and
+verify the sector slalom demo. Logs, measured data, the source commit
+and container image ID are uploaded as artifacts.
+This is a headless smoke gate, not the full 16-case ROS campaign or
+the graphical RViz validation; those retain their separate instructions
+and recorded evidence.
 
 ## Scope
 

@@ -5,12 +5,50 @@ range-sensor data, waypoint targets and differential-drive kinematics.
 Neither controller receives the true obstacle coordinates. The geometry
 is used only by the simulator, independent motion guard and evaluator.
 
+## Shared waypoint control
+
+For world pose $(x,y,\theta)$ and active waypoint $(x_g,y_g)$, the
+goal distance and robot-relative heading are
+
+$$
+d = \sqrt{(x_g-x)^2+(y_g-y)^2},\qquad
+g = W(\operatorname{atan2}(y_g-y,x_g-x)-\theta).
+$$
+
+Here $W(a)=\operatorname{atan2}(\sin a,\cos a)$ wraps an angle to its
+principal interval. The direct controller commands
+
+$$
+\omega=\operatorname{clip}(2g,-1.5,1.5),\qquad
+v=\min(1,0.8d)\max(0,\cos g).
+$$
+
+Linear velocity is set to zero when $|g|>\pi/4$. The controller advances
+to the next waypoint at $d\leq 0.05$ m and stops after the last one.
+Both obstacle avoidance methods share this waypoint progression.
+
 ## Controller 1: contour following
 
 When a 0.32 m half-width corridor towards the goal is blocked, trace the
 obstacle with a right-hand rule and a desired 0.43 m sensor-to-surface
 distance. Resume goal tracking if the corridor clears and the distance
-to the goal has improved by 0.10 m.
+to the goal has improved by more than 0.10 m.
+
+For a finite scan return with bearing $a$ and range $r$, the goal-aligned
+corridor is blocked if
+
+$$
+0<r\cos W(a-g)<\min(d,1.1),\qquad
+|r\sin W(a-g)|<0.32.
+$$
+
+While following, let $(a_*,r_*)$ be the nearest finite return. The desired
+heading is $b=W(a_*+\pi/2+\operatorname{clip}(2.5(0.43-r_*),-0.75,0.75))$.
+The controller uses $\omega=\operatorname{clip}(2b,-1.5,1.5)$ and
+$v=0.45\max(0,\cos b)$, with the same 45-degree rotation threshold.
+It exits following when there are no finite hits or the corridor is
+clear and the goal distance is strictly below the stored entry distance
+minus 0.10 m.
 
 ## Controller 2: free-heading sector selection
 
@@ -22,6 +60,23 @@ whose finite line segment is within 0.32 m of a range return.
 The remaining candidates are ranked by the sum of angular deviation from
 the goal, 0.25 times angular deviation from the robot heading, and 0.35
 times angular deviation from the previous world-frame chosen heading.
+In mathematical terms, let $a$ be a candidate robot-relative heading,
+$u=(\cos a,\sin a)$, $p$ a Cartesian scan hit and $L=\min(d,1.05)$.
+The candidate is rejected if any retained hit satisfies
+
+$$
+\|p-\operatorname{clip}(p\cdot u,0,L)u\|<0.32.
+$$
+
+Candidates are $W(g+2\pi i/72)$ for $i=0,\ldots,71$. The selected
+free candidate minimizes
+
+$$
+J(a)=|W(a-g)|+0.25|a|+0.35|W(\theta+a-h_{prev})|,
+$$
+
+where $h_{prev}$ is the previously selected world-frame heading.
+The last term is zero when no previous heading exists.
 When the direct goal segment is free, that heading takes priority.
 Large heading changes require rotation before forward motion; the actual
 short forward corridor must also be clear. Avoidance speed is capped at
