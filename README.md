@@ -7,13 +7,14 @@ obstacles using two selectable reactive algorithms. It does not use a physical r
 
 ## Build and run
 
-With ROS 2 Humble, colcon and rosdep installed (rosdep initialized and updated):
+With ROS 2 Humble, colcon and rosdep installed (rosdep initialized and updated).
+The current review version is on the `submission-finalization` branch:
 
 ```bash
 source /opt/ros/humble/setup.bash
 mkdir -p ~/ros2_ws/src
 cd ~/ros2_ws/src
-git clone https://github.com/narancslee/san_de9_autonom.git
+git clone --branch submission-finalization https://github.com/narancslee/san_de9_autonom.git
 cd ~/ros2_ws
 rosdep install --from-paths src/san_de9_autonom --ignore-src -r -y
 colcon build --packages-select san_de9_autonom --symlink-install
@@ -32,12 +33,13 @@ Omit `rviz:=true` for a headless run. Select the alternative sector-based
 controller using:
 
 ```bash
-ros2 launch san_de9_autonom autonomous_demo.launch.py world:=slalom goal_x:=4.3 algorithm:=sector rviz:=true
+ros2 launch san_de9_autonom autonomous_demo.launch.py world:=slalom goal_x:=4.3 algorithm:=sector rviz:=true start_delay:=3.0
 ```
 
 The default algorithm is `contour`. Available worlds: `clear`, `single`,
 `double`, `offset`, `slalom`, `gap`, `cluster` and `blocked_goal`.
-The last is an intentionally unreachable goal experiment.
+The last is an intentionally unreachable goal experiment. For a graphical
+demonstration, `start_delay:=3.0` leaves time to see the initial scene.
 Use `avoidance:=false` on the single-obstacle world to compare the original
 controller with the range-based controller. The simulator still prevents
 contact and the original controller does not reach the blocked goal.
@@ -120,17 +122,37 @@ This is a simple reactive contour-following heuristic, not a complete
 Bug2 implementation or a global path planner. An alternative sector
 controller evaluates 72 candidate headings against laser returns and
 chooses a free direction balancing goal alignment, turning and previous
-heading. Both are local heuristics. It is designed for the
-provided static circular-obstacle worlds; it may fail in more complex
-environments. The simulator has a separate conservative motion guard
+heading. Both are local heuristics designed for the provided static circular-obstacle
+worlds; they may fail in more complex environments. The simulator has a separate conservative motion guard
 that prevents the robot from advancing into an obstacle. A guard
 intervention is published on `/collision_blocked`; it is not counted as
 successful obstacle avoidance.
 
 RViz displays the simulated robot, obstacles, waypoints, laser returns
 and observed trajectory using the `odom` fixed frame. The graphical
-client is optional. The controller publishes `/navigation_mode`
-(`goal`, `avoid` or `reached`).
+client is optional.
+
+![Actual RViz slalom run](img/rviz-slalom.jpg)
+
+## Fault handling
+
+The controller accepts synchronized, advancing odometry and laser timestamps.
+It publishes zero velocity on missing or invalid sensor input, or on expiration
+of the mission deadline. The terminal state is latched until restart.
+The default sensor timeout is 0.5 s; startup allows up to 5 s to receive the
+first valid pair. The default mission timeout is 60 s from the first accepted
+pair. The simulator retains its independent command timeout and motion guard.
+
+The controller publishes `/navigation_mode`: `waiting`, `goal`, `avoid`,
+`reached`, `timed_out`, `sensor_lost`, or `sensor_invalid`.
+A timeout is not a proof of geometric unreachability.
+
+```bash
+ros2 launch san_de9_autonom autonomous_demo.launch.py world:=blocked_goal goal_x:=2.6 mission_timeout:=5.0
+```
+
+The robot stops automatically; the nodes remain active for inspection.
+Use Ctrl+C to exit the demonstration.
 
 ## Algorithm comparison
 
@@ -172,55 +194,12 @@ launches the nodes and verifies the actual odometry and velocity messages:
 python3 test/check_ros_demo.py
 python3 test/check_obstacle_demo.py
 python3 test/check_algorithm_comparison.py
+python3 test/check_fault_handling.py
 ```
 
-In a ROS 2 Humble container, the integration check produced the following
-results on 2026-12-07. The final position error is measured from odometry.
-
-| Scenario | Waypoints reached | Final error |
-| --- | --- | --- |
-| Target (5, 0) | 1/1 | 0.0464 m |
-| Target (-1, 0) | 1/1 | 0.0492 m |
-| Square route returning to origin | 4/4 | 0.0461 m |
-
-All three earlier runs ended with zero linear and angular velocity and clean node
-shutdown. They used an obstacle-free plane.
-
-On 2026-12-08 the headless ROS 2 Humble obstacle checks produced these
-results. Clearance is the sampled distance between the circular robot
-footprint and the obstacle surface. Path length is calculated from received
-odometry; guard ticks are observed interventions.
-
-| Scenario | Reached | Final error | Minimum clearance | Travelled path | Guard ticks |
-| --- | --- | --- | --- | --- | --- |
-| Single obstacle, avoidance on | Yes | 0.0492 m | 0.3061 m | 3.1142 m | 0 |
-| Double obstacle, avoidance on | Yes | 0.0483 m | 0.2307 m | 4.5331 m | 0 |
-| Single obstacle, avoidance off | No | 1.9000 m | 0.0200 m | 0.7000 m | 11 |
-
-The first obstacle-avoidance campaign passed all six headless integration
-scenarios, including the expected blocked baseline, and seven Python tests.
-After the second algorithm was added, all six regression scenarios and
-four new comparison scenarios passed; all 12 Python tests passed. Scan, transform,
-trajectory and marker messages were received during the obstacle checks.
-The RViz configuration is provided but the graphical client itself was
-not exercised during these headless campaigns.
-
-Recorded trajectories: [single](data/obstacles/single.csv),
-[double](data/obstacles/double.csv) and [baseline](data/obstacles/baseline.csv).
-To record new obstacle trials, set `EVIDENCE_DIR` to an existing directory
-when running `test/check_obstacle_demo.py`.
-
-## Earlier 1D prototype
-
-The following data and screenshot belong to the initial one-dimensional
-version, not the current planar model.
-
-![Initial 1D position measurements](img/position.svg)
-
-Recorded data: [5 m run](data/goal_5m.csv) and
-[-2 m run](data/goal_minus_2m.csv).
-
-![Initial 1D ROS 2 demo](img/works01.png)
+The final quality campaign passed 12 Python tests, 16 headless ROS checks
+(10 navigation and 6 fault-handling scenarios), and a separate graphical
+RViz slalom check. See [validation history and raw evidence](docs/validation.md).
 
 ## References
 

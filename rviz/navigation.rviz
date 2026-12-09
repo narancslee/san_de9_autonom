@@ -14,6 +14,8 @@ Visualization Manager:
     - Class: rviz_default_plugins/TF
       Name: TF
       Enabled: true
+      Show Names: false
+      Show Arrows: false
     - Class: rviz_default_plugins/LaserScan
       Name: LiDAR
       Enabled: true
@@ -31,7 +33,7 @@ Visualization Manager:
         Value: /trajectory
       Color: 45; 210; 90
       Line Style: Billboards
-      Line Width: 0.025
+      Line Width: 0.035
     - Class: rviz_default_plugins/MarkerArray
       Name: Obstacles and robot
       Enabled: true
@@ -45,12 +47,18 @@ Visualization Manager:
   Enabled: true
   Global Options:
     Fixed Frame: odom
+    Background Color: 35; 40; 48
     Frame Rate: 30
   Views:
     Current:
       Class: rviz_default_plugins/TopDownOrtho
       Name: Current View
-      Scale: 110
-      X: 2
+      Scale: 145
+      X: 2.15
       Y: 0
       Angle: 0
+Window Geometry:
+  Width: 1280
+  Height: 800
+  X: 0
+  Y: 0

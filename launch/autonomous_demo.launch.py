@@ -1,7 +1,7 @@
 """Launch the autonomous robot demonstration."""
 
 from launch import LaunchDescription
-from launch.actions import DeclareLaunchArgument
+from launch.actions import DeclareLaunchArgument, TimerAction
 from launch.conditions import IfCondition
 from launch.substitutions import LaunchConfiguration, PathJoinSubstitution
 from launch_ros.actions import Node
@@ -21,14 +21,17 @@ def generate_launch_description():
         DeclareLaunchArgument('world', default_value='clear'),
         DeclareLaunchArgument('avoidance', default_value='true'),
         DeclareLaunchArgument('algorithm', default_value='contour'),
+        DeclareLaunchArgument('mission_timeout', default_value='60.0'),
+        DeclareLaunchArgument('sensor_timeout', default_value='0.5'),
         DeclareLaunchArgument('rviz', default_value='false'),
+        DeclareLaunchArgument('start_delay', default_value='0.0'),
         Node(
             package='san_de9_autonom',
             executable='robot_simulator',
             output='screen',
             parameters=[{'world': LaunchConfiguration('world')}],
         ),
-        Node(
+        TimerAction(period=LaunchConfiguration('start_delay'), actions=[Node(
             package='san_de9_autonom',
             executable='waypoint_controller',
             output='screen',
@@ -37,9 +40,11 @@ def generate_launch_description():
                  'goal_y': ParameterValue(goal_y, value_type=float),
                  'waypoints': ParameterValue(waypoints, value_type=str),
                  'avoidance': ParameterValue(LaunchConfiguration('avoidance'), value_type=bool),
-                 'algorithm': LaunchConfiguration('algorithm')},
+                 'algorithm': LaunchConfiguration('algorithm'),
+                 'mission_timeout': ParameterValue(LaunchConfiguration('mission_timeout'), value_type=float),
+                 'sensor_timeout': ParameterValue(LaunchConfiguration('sensor_timeout'), value_type=float)},
             ],
-        ),
+        )]),
         Node(package='rviz2', executable='rviz2', output='screen',
              condition=IfCondition(LaunchConfiguration('rviz')),
              arguments=['-d', PathJoinSubstitution([

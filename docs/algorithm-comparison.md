@@ -114,8 +114,7 @@ python3 -m experiments.plot_comparison
 ```
 
 The graphic uses actual recorded simulated odometry, not a planned path
-or an RViz screenshot. The RViz client still needs separate graphical
-verification.
+or an RViz screenshot. A separate [graphical RViz verification](validation.md) has also passed.
 
 ## Limits
 
@@ -123,6 +122,7 @@ These are ideal simulation results, not physical robot safety tests.
 There is no sensor noise, latency modelling, dynamic obstacle prediction,
 or proof of reaching every geometrically accessible target. The blocked
 goal demonstrates a local-planner limitation; the experiment stops at
-its deadline, while a normal launch currently needs an operator stop in
-such a case. The sector algorithm is optional and the existing contour
+its deadline. The ROS controller now also latches a stopped state after
+its configured mission timeout (default 60 s); this is not a proof that
+the target is unreachable. The sector algorithm is optional and the existing contour
 strategy remains the default.

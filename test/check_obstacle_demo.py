@@ -34,7 +34,8 @@ def check(world, goal, avoidance=True, algorithm="contour", label=None):
         proc = subprocess.Popen(
             ['ros2', 'launch', 'san_de9_autonom', 'autonomous_demo.launch.py',
              'world:='+world, 'goal_x:='+str(goal),
-             'avoidance:='+str(avoidance).lower(), 'algorithm:='+algorithm],
+             'avoidance:='+str(avoidance).lower(), 'algorithm:='+algorithm,
+             'start_delay:=3.0'],
             stdout=log, stderr=subprocess.STDOUT, start_new_session=True)
         try:
             stopped = None
@@ -61,6 +62,11 @@ def check(world, goal, avoidance=True, algorithm="contour", label=None):
                 assert messages, key
             odom = received['odom']
             xy = [(m.pose.pose.position.x, m.pose.pose.position.y) for m in odom]
+            # A late DDS discovery would otherwise silently truncate the path.
+            stamps = [m.header.stamp.sec + m.header.stamp.nanosec/1e9 for m in odom]
+            assert math.hypot(*xy[0]) <= 0.01, 'Odometry recording missed the start'
+            assert all(0 < b-a <= 0.25 for a,b in zip(stamps, stamps[1:])), (
+                'Odometry recording has a gap')
             error = math.hypot(xy[-1][0]-goal, xy[-1][1])
             minimum = min(clearance(x, y, WORLDS[world]) for x,y in xy)
             length = sum(math.dist(a,b) for a,b in zip(xy,xy[1:]))
