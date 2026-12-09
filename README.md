@@ -5,7 +5,7 @@ Sánta Roland · Széchenyi István University (2026/27/1)
 Course: [Autonóm járművek és robotok programozása (GKNB_AUTM078)](https://sze-info.github.io/ajr/).
 
 [![ROS 2 Humble](https://img.shields.io/badge/ROS_2-Humble-34aec5)](https://docs.ros.org/en/humble/)
-[![ROS 2 validation](https://github.com/narancslee/san_de9_autonom/actions/workflows/ros2-validation.yml/badge.svg?branch=main)](https://github.com/narancslee/san_de9_autonom/actions/workflows/ros2-validation.yml)
+[![ROS 2 validation](https://github.com/narancslee/san_de9_autonom/workflows/ROS%202%20validation/badge.svg)](https://github.com/narancslee/san_de9_autonom/actions/workflows/ros2-validation.yml)
 
 **ENG:** A simulated differential-drive robot visits planar waypoints and
 avoids static circular obstacles using LiDAR and odometry. The project
