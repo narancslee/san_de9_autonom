@@ -114,6 +114,7 @@ class RobotSimulator(Node):
         self.publish_sensor_and_visuals(odom)
 
     def publish_sensor_and_visuals(self, odom):
+        """Publish range, TF and display data derived from the same pose."""
         stamp = odom.header.stamp
         scan = LaserScan()
         scan.header.stamp = stamp

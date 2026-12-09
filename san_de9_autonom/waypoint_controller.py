@@ -106,6 +106,7 @@ class WaypointController(Node):
         self.update_command()
 
     def update_command(self):
+        """Validate a synchronized fresh pair and publish one control update."""
         # The simulator gives each scan and odometry pair the same stamp.
         # Never steer with a scan belonging to a different pose.
         if self.terminal_mode is not None:
@@ -167,6 +168,7 @@ class WaypointController(Node):
             self.cmd_publisher.publish(command)
 
     def publish_goals(self, header):
+        """Publish world-frame waypoint markers coloured by completion state."""
         markers = MarkerArray()
         for i, (x, y) in enumerate(self.follower.points):
             marker = Marker()

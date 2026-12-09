@@ -29,7 +29,11 @@ def clearance(x, y, obstacles):
 
 
 def scan_ranges(x, y, yaw, obstacles):
-    """Intersect each laser ray with the nearest circular obstacle."""
+    """Return one range in metres per robot-relative laser bearing.
+
+    Intersect rays from the world pose (x, y, yaw) with circles (cx, cy, r).
+    Positive infinity denotes no detected surface within the sensor range.
+    """
     result = []
     for i in range(SCAN_COUNT):
         angle = yaw + SCAN_MIN + i * SCAN_STEP
@@ -48,6 +52,10 @@ def scan_ranges(x, y, yaw, obstacles):
 
 
 def motion_blocked(x, y, velocity, dt, obstacles):
-    """Conservative swept-footprint guard used by both simulation paths."""
+    """Return whether translation could exhaust the available clearance.
+
+    The bound compares clearance in metres with abs(velocity) * dt plus
+    a 5 mm margin; it is conservative and independent of steering angle.
+    """
     return (abs(velocity) > 0.0 and
             clearance(x, y, obstacles) <= abs(velocity)*dt + 0.005)

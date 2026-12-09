@@ -80,6 +80,8 @@ to the next waypoint within the 5 cm tolerance.
 | Robot radius | 0.18 m |
 | LiDAR | 180 rays, 360 degrees, 6 m range |
 
+[ROS 2 topics, QoS, coordinate frames and inspection commands](docs/ros-communication.md).
+
 ## Navigation and fault handling
 
 - **Contour following (default):** checks a 1.1 m goal corridor, follows

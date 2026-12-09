@@ -20,6 +20,7 @@ class AvoidingFollower(WaypointFollower):
 
     @staticmethod
     def blocked(points, heading, distance):
+        """Check finite range hits inside the forward goal-aligned corridor."""
         for angle, r in points:
             delta = wrap_angle(angle-heading)
             along = r*math.cos(delta)
@@ -29,7 +30,12 @@ class AvoidingFollower(WaypointFollower):
         return False
 
     def update_scan(self, x, y, yaw, scan):
-        """Scan contains (bearing relative to robot, range) pairs."""
+        """Return velocity commands from the world pose and polar scan.
+
+        The scan consists of robot-relative bearings in radians and ranges
+        in metres. Remember the goal distance when the corridor first becomes blocked
+        to decide when goal tracking can resume.
+        """
         before = self.index
         v, w = super().update(x, y, yaw)
         if self.index != before:

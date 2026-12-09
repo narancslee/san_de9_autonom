@@ -23,7 +23,11 @@ class SectorFollower(WaypointFollower):
 
     @staticmethod
     def free_direction(angle, length, hits, margin):
-        """Check the swept capsule of a straight candidate segment."""
+        """Check a robot-relative segment against Cartesian laser hits.
+
+        Length and margin are in metres. Reject a hit if its distance to
+        the nearest point of the finite segment is smaller than margin.
+        """
         ux, uy = math.cos(angle), math.sin(angle)
         for px, py in hits:
             along = max(0.0, min(length, px*ux + py*uy))
@@ -32,6 +36,11 @@ class SectorFollower(WaypointFollower):
         return True
 
     def update_scan(self, x, y, yaw, scan):
+        """Return linear and angular commands for the lowest-cost free heading.
+
+        Convert polar scan hits to robot-frame Cartesian coordinates and
+        retain the chosen world-frame heading to discourage oscillation.
+        """
         before = self.index
         v, w = super().update(x, y, yaw)
         if self.index != before:

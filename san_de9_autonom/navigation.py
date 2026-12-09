@@ -4,11 +4,12 @@ import math
 
 
 def wrap_angle(angle):
+    """Normalize an angle in radians to the principal interval [-pi, pi]."""
     return math.atan2(math.sin(angle), math.cos(angle))
 
 
 def parse_waypoints(text):
-    """Parse a semicolon-separated list of x,y coordinates."""
+    """Return finite (x, y) waypoint tuples in metres from x,y;x,y text."""
     points = []
     for item in text.split(';'):
         parts = item.split(',')
@@ -22,7 +23,12 @@ def parse_waypoints(text):
 
 
 def integrate_pose(x, y, yaw, linear, angular, dt):
-    """Integrate a constant body-frame velocity over one time step."""
+    """Return the new (x, y, yaw) under constant linear and angular velocity.
+
+    Position is in metres, yaw in radians and dt in seconds. The midpoint
+    heading and sinc factor integrate the circular arc, including the
+    straight-line limit when angular velocity is zero.
+    """
     half_turn = angular * dt / 2.0
     distance = linear * dt
     if half_turn != 0.0:
@@ -46,7 +52,11 @@ class WaypointFollower:
         self.index = 0
 
     def update(self, x, y, yaw):
-        """Return linear and angular velocity; advance within the tolerance."""
+        """Return (linear m/s, angular rad/s) for the supplied world pose.
+
+        Advance past waypoints within the position tolerance; return zero
+        velocities after the last waypoint.
+        """
         while self.index < len(self.points):
             gx, gy = self.points[self.index]
             dx, dy = gx - x, gy - y
