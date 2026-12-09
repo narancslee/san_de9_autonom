@@ -52,6 +52,6 @@ jobs:
             ${{ runner.temp }}/ros-evidence/*.txt
             ${{ runner.temp }}/ros-evidence/*.log
             ${{ runner.temp }}/ros-evidence/offline/*.csv
-            ${{ runner.temp }}/ros-evidence/san-de9-demo.*/evidence/*
+            ${{ runner.temp }}/ros-evidence/slalom_sector.csv
           if-no-files-found: warn
           retention-days: 30
