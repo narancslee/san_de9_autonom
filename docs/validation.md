@@ -1,131 +1,102 @@
-# Validation history
+# Validation
 
-These records distinguish the original one-dimensional prototype, headless
-ROS 2 simulations and the graphical RViz check. All are simulated, not
-physical robot experiments.
+All results below come from simulation, not physical robot experiments.
+The [algorithm comparison](algorithm-comparison.md) contains the detailed
+eight-world experiment, four headless comparison runs and their raw data.
 
-In a ROS 2 Humble container, the integration check produced the following
-results on 2026-12-07. The final position error is measured from odometry.
+## Navigation regression
 
-| Scenario | Waypoints reached | Final error |
-| --- | --- | --- |
-| Target (5, 0) | 1/1 | 0.0464 m |
-| Target (-1, 0) | 1/1 | 0.0492 m |
-| Square route returning to origin | 4/4 | 0.0461 m |
+ROS 2 Humble, 2026-12-07 to 2026-12-09. Position error is measured from
+odometry; clearance is measured from the circular robot footprint to
+the nearest obstacle surface.
 
-All three earlier runs ended with zero linear and angular velocity and clean node
-shutdown. They used an obstacle-free plane.
+| Scenario | Reached | Final error | Minimum clearance | Path |
+| --- | --- | ---: | ---: | ---: |
+| Target (5, 0) | 1/1 | 0.0464 m | — | — |
+| Target (-1, 0) | 1/1 | 0.0492 m | — | — |
+| Square route | 4/4 | 0.0461 m | — | — |
+| Single obstacle | Yes | 0.0492 m | 0.3061 m | 3.1142 m |
+| Double obstacle | Yes | 0.0483 m | 0.2307 m | 4.5331 m |
+| Single obstacle, avoidance off | No (expected) | 1.9000 m | 0.0200 m | 0.7000 m |
 
-On 2026-12-08 the headless ROS 2 Humble obstacle checks produced these
-results. Clearance is the sampled distance between the circular robot
-footprint and the obstacle surface. Path length is calculated from received
-odometry; guard ticks are observed interventions.
+The avoidance-enabled trials required no collision guard interventions.
+The blocked baseline recorded 11 guard ticks on 2026-12-08 and 10 on
+2026-12-09. All six regression scenarios and four ROS comparison scenarios
+passed in the final campaigns, including zero terminal velocities and
+clean node shutdown. Scan, TF, trajectory and markers were observed.
+The obstacle observer rejects incomplete traces: first pose must be
+within 0.01 m of the origin and consecutive stamps at most 0.25 s apart.
 
-| Scenario | Reached | Final error | Minimum clearance | Travelled path | Guard ticks |
-| --- | --- | --- | --- | --- | --- |
-| Single obstacle, avoidance on | Yes | 0.0492 m | 0.3061 m | 3.1142 m | 0 |
-| Double obstacle, avoidance on | Yes | 0.0483 m | 0.2307 m | 4.5331 m | 0 |
-| Single obstacle, avoidance off | No | 1.9000 m | 0.0200 m | 0.7000 m | 11 |
+Original obstacle traces: [single](../data/obstacles/single.csv),
+[double](../data/obstacles/double.csv), [baseline](../data/obstacles/baseline.csv).
+For a new recording, set `EVIDENCE_DIR` to an existing directory outside
+the repository when running `test/check_obstacle_demo.py`.
 
-The first obstacle-avoidance campaign passed all six headless integration
-scenarios, including the expected blocked baseline, and seven Python tests.
-After the second algorithm was added, all six regression scenarios and
-four new comparison scenarios passed; all 12 Python tests passed. Scan, transform,
-trajectory and marker messages were received during the obstacle checks.
-These were headless campaigns; the separate graphical check is documented below.
+## Fault handling
 
-Recorded trajectories: [single](../data/obstacles/single.csv),
-[double](../data/obstacles/double.csv) and [baseline](../data/obstacles/baseline.csv).
-To record new obstacle trials, set `EVIDENCE_DIR` to an existing directory
-when running `test/check_obstacle_demo.py`.
+The first four checks inject messages through ROS 2 transport; the last
+two run the complete simulator and controller.
 
-## Earlier 1D prototype
+| Condition | Terminal state | 2026-12-08 | 2026-12-09 |
+| --- | --- | ---: | ---: |
+| Missing scans | sensor_lost | 0.543 s | 0.529 s |
+| Missing odometry | sensor_lost | 0.527 s | 0.520 s |
+| Replayed timestamp | sensor_lost | 0.516 s | 0.526 s |
+| NaN laser return | sensor_invalid | 0.107 s | 0.110 s |
+| Blocked goal, contour | timed_out | 5 s deadline | 5 s deadline |
+| Blocked goal, sector | timed_out | 5 s deadline | 5 s deadline |
 
-The following data and screenshot belong to the initial one-dimensional
-version, not the current planar model.
+Measured stop times are observations, not real-time guarantees.
+Fresh valid data did not restart motion after sensor faults.
+Both blocked-goal controllers remained stationary after timeout.
 
-![Initial 1D position measurements](../img/position.svg)
+## Graphical demonstration
 
-Recorded data: [5 m run](../data/goal_5m.csv) and
-[-2 m run](../data/goal_minus_2m.csv).
+Four recordings were captured from a running RViz application in a ROS 2
+Humble desktop container with a virtual X display on 2026-12-09.
+All ended with zero linear and angular velocity and clean node shutdown.
 
-![Initial 1D ROS 2 demo](../img/works01.png)
-
-## Final quality check — 2026-12-08
-
-The final candidate was built in three isolated ROS 2 Humble containers.
-The 12 Python unit tests, six existing navigation regression checks, four
-algorithm-comparison checks and six fault-handling checks passed. The
-new fault tests use actual ROS message transport: four use injected
-odometry and laser messages, while the two blocked-goal cases run the
-simulator and controller together with a five-second mission timeout.
-
-| Injected condition | Outcome | Observed time from fault injection |
-| --- | --- | ---: |
-| Missing scans | sensor_lost | 0.543 s |
-| Missing odometry | sensor_lost | 0.527 s |
-| Replayed identical timestamp | sensor_lost | 0.516 s |
-| NaN laser return | sensor_invalid | 0.107 s |
-| Blocked goal, contour | timed_out | 5 s configured deadline |
-| Blocked goal, sector | timed_out | 5 s configured deadline |
-
-After all sensor faults, fresh valid messages did not resume motion.
-Both blocked-goal cases remained stationary after timeout. These are
-observed simulation response times, not real-time safety guarantees.
-The watchdog uses a monotonic timer; a fresh synchronized message pair
-is required every 0.5 s by default. The mission deadline is 60 s by
-default, measured from the first accepted pair.
-
-An initial regression run revealed that the odometry observer had missed
-the start of two runs due to discovery timing. The observer now allows
-3 s of startup discovery and rejects incomplete position traces (origin
-missing or adjacent timestamp gaps exceeding 0.25 s). All four final
-comparison trials reproduced the earlier reported path lengths and
-clearances. The original captured CSV files remain unchanged.
-
-A separate ROS 2 Humble desktop container with Xvfb rendered RViz on the
-slalom world using the sector algorithm. The controller reached the goal,
-the visible robot and trajectory were checked, RViz reported Global Status
-OK, and the simulator, controller and RViz exited cleanly on SIGINT.
-The screenshot was captured from the running graphical application, not
-constructed from a plot.
-
-![RViz slalom after reaching the goal](../img/rviz-slalom.jpg)
-
-The first graphical harness did not propagate SIGINT correctly to its
-background launch process. The disposable container was stopped; a
-foreground Python subprocess harness then passed the full graphical check,
-including clean shutdown.
-
-## Fresh-clone verification and demonstration — 2026-12-09
-
-Source revision: `a009b5c0a12f2956be940ffe2de16939cc7b4438`
-on `autonomous-navigation`. The source was cloned into a new workspace
-and built using ROS 2 Humble in isolated containers. The 12 unit tests,
-six navigation regression checks, four comparison checks and six
-fault-handling checks passed. The environment had the required ROS
-dependencies installed; installation on a blank operating system was not
-part of this campaign.
-
-The final comparison reproduced the previous single-obstacle and slalom
-path lengths to four decimal places. Sensor-fault stop observations were
-0.529 s (missing scans), 0.520 s (missing odometry), 0.526 s (replayed
-timestamp), and 0.110 s (NaN return). Both blocked-goal controllers
-stopped at the configured mission deadline.
-
-Four RViz recordings were captured from a separate Humble desktop
-container using a virtual X display. All four ended with zero linear and
-angular velocity and clean simulator, controller and RViz shutdown.
-
-| Recorded scenario | Observed outcome | Final position error |
+| Recorded scenario | Outcome | Final error |
 | --- | --- | ---: |
 | Four waypoints | 4/4 reached | 0.0461 m |
 | Slalom, contour | Reached | 0.0474 m |
 | Slalom, sector | Reached | 0.0480 m |
 | Blocked goal | Timed out | 0.8709 m |
 
-The [full demonstration](../media/navigation-demo.mp4) combines the real
-screen recordings with scene labels, trimming only initial waiting time.
-The [short preview](../img/navigation-preview.gif) is the recorded sector
-trial, cropped to the RViz canvas and played at twice the original speed.
-No trajectory was synthesized for the video or preview.
+The [full video](../media/navigation-demo.mp4) combines real screen
+recordings with scene labels and trimmed initial waiting time.
+The [GIF preview](../img/navigation-preview.gif) is cropped from the
+sector trial at twice playback speed. Neither uses a synthesized path.
+
+![RViz slalom after reaching the goal (2026-12-08)](../img/rviz-slalom.jpg)
+
+## Reproducibility
+
+- 2026-12-09, source `a009b5c0a12f2956be940ffe2de16939cc7b4438`:
+  fresh clone, 12 unit tests, 16 headless ROS checks (10 navigation and
+  six fault-handling cases) and four RViz demonstrations passed.
+  The four comparison trials reproduced the earlier reported path
+  lengths and clearances.
+- 2026-12-09, source `25575ad66685f3c6612894dd8330c39b53f21ede`:
+  fresh ROS Humble base container, RViz dependencies installed via
+  rosdep, with apt recommended extras disabled. The rosdep check,
+  colcon build, 12 unit tests and three clear-world ROS navigation checks
+  passed. Separately, colcon test reported 12 tests, zero failures.
+  The two fixed-step experiment CSVs regenerated byte-for-byte identically.
+  This was a ROS base image, not a bare operating system.
+- Earlier development: the initial obstacle campaign passed seven unit
+  tests and six ROS cases. Discovery timing initially truncated two
+  odometry traces; the observer was corrected and the trials repeated.
+  An initial graphical harness failed to propagate SIGINT; a foreground
+  subprocess harness then passed, with RViz Global Status OK and clean
+  shutdown.
+
+The original measurement files have been retained.
+
+## Earlier one-dimensional prototype
+
+These files predate the current planar model:
+[5 m run](../data/legacy-1d/goal_5m.csv),
+[-2 m run](../data/legacy-1d/goal_minus_2m.csv),
+[position plot](../img/legacy-1d/position.svg) and
+[original ROS screenshot](../img/legacy-1d/works01.png).

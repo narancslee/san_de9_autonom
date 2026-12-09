@@ -14,7 +14,7 @@ to the goal has improved by 0.10 m.
 
 ## Controller 2: free-heading sector selection
 
-The new controller uses instantaneous laser returns instead of maintaining
+The sector controller uses instantaneous laser returns instead of maintaining
 a contour-following state around an obstacle. Its lookahead is 1.05 m.
 For each of 72 bearings spaced 5 degrees apart, it rejects candidates
 whose finite line segment is within 0.32 m of a range return.
@@ -41,7 +41,7 @@ Automation, vol. 7, no. 3, pp. 278–288, 1991.
 Run from the repository root:
 
 ```bash
-python3 -m experiments.compare --output data/comparison
+python3 -m experiments.compare --output /tmp/san_de9_comparison
 ```
 
 The same eight worlds, initial pose (0, 0, 0), ideal 180-ray scan,
@@ -108,12 +108,14 @@ After building and sourcing the ROS workspace, reproduce the four
 headless checks and plot from the repository root:
 
 ```bash
-mkdir -p data/comparison/ros
-EVIDENCE_DIR="$PWD/data/comparison/ros" python3 test/check_algorithm_comparison.py
-python3 -m experiments.plot_comparison
+run_dir=$(mktemp -d)
+EVIDENCE_DIR="$run_dir" python3 test/check_algorithm_comparison.py
+python3 -m experiments.plot_comparison --source "$run_dir" --output "$run_dir/comparison.svg"
+echo "$run_dir"
 ```
 
-The graphic uses actual recorded simulated odometry, not a planned path
+These commands keep the committed measurement data unchanged. The graphic
+uses actual recorded simulated odometry, not a planned path
 or an RViz screenshot. A separate [graphical RViz verification](validation.md) has also passed.
 
 ## Limits
