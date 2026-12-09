@@ -1,20 +1,26 @@
 # san_de9_autonom
 
-ROS 2 Humble Python package for simulating a differential-drive robot and
-following waypoints in a two-dimensional plane. The robot uses odometry
-and a simulated 360-degree laser scanner to navigate around static circular
-obstacles using two selectable reactive algorithms. It does not use a physical robot or Gazebo.
+ROS 2 Humble simulation of a differential-drive robot following multiple
+waypoints in a two-dimensional environment with static circular obstacles.
+Two reactive navigation strategies use simulated LiDAR and odometry.
+The project is a software simulation; it does not require Gazebo or a physical robot.
+
+![Sector navigation in RViz (2x playback)](img/navigation-preview.gif)
+
+[Full RViz demonstration (71 s, MP4)](media/navigation-demo.mp4) —
+four-waypoint route, contour and sector navigation on the same slalom
+course, and controlled stop at an unreachable goal.
 
 ## Build and run
 
-With ROS 2 Humble, colcon and rosdep installed (rosdep initialized and updated).
-The current review version is on the `submission-finalization` branch:
+Requires ROS 2 Humble, colcon and rosdep (initialized and updated).
+The current review version is on the `autonomous-navigation` branch.
 
 ```bash
 source /opt/ros/humble/setup.bash
 mkdir -p ~/ros2_ws/src
 cd ~/ros2_ws/src
-git clone --branch submission-finalization https://github.com/narancslee/san_de9_autonom.git
+git clone --branch autonomous-navigation https://github.com/narancslee/san_de9_autonom.git
 cd ~/ros2_ws
 rosdep install --from-paths src/san_de9_autonom --ignore-src -r -y
 colcon build --packages-select san_de9_autonom --symlink-install
@@ -22,189 +28,128 @@ source install/setup.bash
 ros2 launch san_de9_autonom autonomous_demo.launch.py
 ```
 
-The default world is clear and the default target is (5, 0). For the
-obstacle demonstration, start a graphical ROS 2 environment with RViz installed:
+The default target is (5, 0) in an empty world. In a graphical ROS environment
+with RViz installed, try the following demonstrations:
 
 ```bash
-ros2 launch san_de9_autonom autonomous_demo.launch.py world:=double goal_x:=3.7 rviz:=true
+# Multiple waypoints
+ros2 launch san_de9_autonom autonomous_demo.launch.py 'waypoints:=1,0;1,1;0,1;0,0' rviz:=true
+
+# Same slalom course, two controllers
+ros2 launch san_de9_autonom autonomous_demo.launch.py world:=slalom goal_x:=4.3 algorithm:=contour rviz:=true
+ros2 launch san_de9_autonom autonomous_demo.launch.py world:=slalom goal_x:=4.3 algorithm:=sector rviz:=true
+
+# Unreachable target with a five-second mission deadline
+ros2 launch san_de9_autonom autonomous_demo.launch.py world:=blocked_goal goal_x:=2.6 mission_timeout:=5.0 rviz:=true
 ```
 
-Omit `rviz:=true` for a headless run. Select the alternative sector-based
-controller using:
+Stop each demonstration with Ctrl+C before starting another.
+Omit `rviz:=true` for headless operation; add `start_delay:=3.0` to
+view the initial scene before motion starts. Other launch parameters
+include `goal_y` and `avoidance:=false` for the direct-controller baseline.
 
-```bash
-ros2 launch san_de9_autonom autonomous_demo.launch.py world:=slalom goal_x:=4.3 algorithm:=sector rviz:=true start_delay:=3.0
-```
+Available worlds: `clear`, `single`, `double`, `offset`, `slalom`,
+`gap`, `cluster`, `blocked_goal`.
 
-The default algorithm is `contour`. Available worlds: `clear`, `single`,
-`double`, `offset`, `slalom`, `gap`, `cluster` and `blocked_goal`.
-The last is an intentionally unreachable goal experiment. For a graphical
-demonstration, `start_delay:=3.0` leaves time to see the initial scene.
-Use `avoidance:=false` on the single-obstacle world to compare the original
-controller with the range-based controller. The simulator still prevents
-contact and the original controller does not reach the blocked goal.
-
-To follow a route in the clear world:
-
-```bash
-ros2 launch san_de9_autonom autonomous_demo.launch.py 'waypoints:=1,0;1,1;0,1;0,0'
-```
-
-A single target can also be specified using `goal_x` and `goal_y`:
-
-```bash
-ros2 launch san_de9_autonom autonomous_demo.launch.py goal_x:=-2.0 goal_y:=1.0
-```
-
-The position and orientation can be monitored in another sourced terminal:
-
-```bash
-ros2 topic echo /odom
-```
-
-## How it works
-
-The package contains two main nodes:
-
-- `robot_simulator`: updates the position every 0.1 s and publishes odometry.
-  It publishes an ideal laser scan, TF and the measured trajectory. It
-  stops the simulated robot if no velocity command arrives for 1 s.
-- `waypoint_controller`: calculates the velocity command from the difference
-  between the target and the current position. It uses paired odometry and
-  laser scan measurements for reactive obstacle avoidance.
+## Architecture
 
 ```mermaid
 graph LR
-    WC["waypoint_controller"] -->|"/cmd_vel · geometry_msgs/Twist"| RS["robot_simulator"]
-    RS -->|"/odom · nav_msgs/Odometry"| WC
-    RS -->|"/scan · sensor_msgs/LaserScan"| WC
+    WC["waypoint_controller"] -->|"/cmd_vel · Twist"| RS["robot_simulator"]
+    RS -->|"/odom · Odometry"| WC
+    RS -->|"/scan · LaserScan"| WC
     RS -->|"/tf, /trajectory, /obstacles"| RV["RViz (optional)"]
     WC -->|"/waypoint_markers"| RV
 ```
 
-The controller calculates the Euclidean distance and the heading error
-to the active waypoint. For a heading error greater than 45 degrees the
-robot turns on the spot; otherwise it moves forward with a speed
-proportional to the distance and reduced according to the heading error.
-Within the 5 cm tolerance it switches to the next waypoint. After the last
-waypoint both commanded velocities are zero.
-
-The simulator integrates the differential-drive (unicycle) kinematic model:
+The simulator integrates the unicycle model at 0.1 s intervals:
 
 - dx/dt = v cos(yaw)
 - dy/dt = v sin(yaw)
 - d(yaw)/dt = angular velocity
 
+The controller calculates distance and heading error from synchronized
+odometry and laser scans. For heading errors above 45 degrees it turns
+on the spot; otherwise it drives toward the active waypoint. It switches
+to the next waypoint within the 5 cm tolerance.
+
 | Parameter | Value |
 | --- | --- |
-| Distance gain | 0.8 |
-| Heading gain | 2.0 |
-| Maximum linear speed | 1 m/s |
-| Maximum angular speed | 1.5 rad/s |
+| Distance / heading gain | 0.8 / 2.0 |
+| Maximum linear / angular speed | 1 m/s / 1.5 rad/s |
 | Waypoint tolerance | 0.05 m |
-| Simulation step | 0.1 s |
+| Robot radius | 0.18 m |
+| LiDAR | 180 rays, 360 degrees, 6 m range |
 
-## Obstacle avoidance
+## Navigation and fault handling
 
-The scanner casts 180 rays over a full circle, with a maximum range of 6 m.
-The robot has a circular footprint with a radius of 0.18 m. The controller
-does not receive the obstacle coordinates. It checks the laser returns in
-a corridor along the goal direction, up to 1.1 m ahead.
+- **Contour following (default):** checks a 1.1 m goal corridor, follows
+  an obstacle on its right with a desired surface distance of 0.43 m,
+  and returns to goal following when the corridor is clear and progress
+  is at least 0.10 m.
+- **Sector selection:** evaluates 72 candidate headings using laser
+  returns, balancing goal alignment, turning and heading consistency.
+  Both approaches are local heuristics, not complete global planners.
+- **Safety in simulation:** an independent motion guard prevents contact;
+  the simulator stops after 1 s without commands. The controller stops
+  on missing or invalid sensor input (0.5 s default sensor timeout,
+  5 s initial grace period) or a mission deadline (60 s by default).
+  Terminal states remain stopped until restart.
 
-If this corridor is blocked, the controller switches from goal following
-to contour following, keeping the obstacle on its right. The closest laser
-return defines a tangent direction, corrected according to a desired
-surface distance of 0.43 m. Once the goal corridor is clear and the robot
-is at least 0.10 m closer to the goal than at the entry point, it resumes
-goal following.
+Monitor the controller with `ros2 topic echo /navigation_mode`.
+States: `waiting`, `goal`, `avoid`, `reached`, `timed_out`,
+`sensor_lost`, `sensor_invalid`. A timeout is not proof of geometric
+unreachability.
 
-This is a simple reactive contour-following heuristic, not a complete
-Bug2 implementation or a global path planner. An alternative sector
-controller evaluates 72 candidate headings against laser returns and
-chooses a free direction balancing goal alignment, turning and previous
-heading. Both are local heuristics designed for the provided static circular-obstacle
-worlds; they may fail in more complex environments. The simulator has a separate conservative motion guard
-that prevents the robot from advancing into an obstacle. A guard
-intervention is published on `/collision_blocked`; it is not counted as
-successful obstacle avoidance.
+## Results
 
-RViz displays the simulated robot, obstacles, waypoints, laser returns
-and observed trajectory using the `odom` fixed frame. The graphical
-client is optional.
+In the deterministic eight-world comparison, both controllers reached
+all seven reachable goals and timed out on the blocked goal. The sector
+controller produced shorter paths in five worlds, tied in two, and
+generally maintained less clearance.
 
-![Actual RViz slalom run](img/rviz-slalom.jpg)
+The ROS 2 slalom comparison independently reproduced the following:
 
-## Fault handling
+| Metric | Contour | Sector |
+| --- | ---: | ---: |
+| Measured path | 5.9369 m | 4.7326 m |
+| Final error | 0.0474 m | 0.0480 m |
+| Minimum sampled clearance | 0.1753 m | 0.1472 m |
+| Collision guard interventions | 0 | 0 |
 
-The controller accepts synchronized, advancing odometry and laser timestamps.
-It publishes zero velocity on missing or invalid sensor input, or on expiration
-of the mission deadline. The terminal state is latched until restart.
-The default sensor timeout is 0.5 s; startup allows up to 5 s to receive the
-first valid pair. The default mission timeout is 60 s from the first accepted
-pair. The simulator retains its independent command timeout and motion guard.
-
-The controller publishes `/navigation_mode`: `waiting`, `goal`, `avoid`,
-`reached`, `timed_out`, `sensor_lost`, or `sensor_invalid`.
-A timeout is not a proof of geometric unreachability.
-
-```bash
-ros2 launch san_de9_autonom autonomous_demo.launch.py world:=blocked_goal goal_x:=2.6 mission_timeout:=5.0
-```
-
-The robot stops automatically; the nodes remain active for inspection.
-Use Ctrl+C to exit the demonstration.
-
-## Algorithm comparison
-
-The two strategies can be compared on the same eight worlds with a
-fixed-step Python experiment (seven reachable and one deliberately
-unreachable target):
-
-```bash
-python3 -m experiments.compare --output data/comparison
-```
-
-Both controllers reached the seven reachable goals. The sector controller
-travelled a shorter path in five of those worlds, tied on two, and
-generally maintained less clearance. Both timed out on the blocked goal.
-
-The headless ROS comparison independently confirmed the single-obstacle
-and slalom results for both algorithms. On the slalom, the sector
-controller travelled 4.73 m instead of 5.94 m (about 20% shorter),
-with a smaller minimum clearance (0.147 m instead of 0.175 m).
+Sector navigation reduced the measured slalom path length by about 20.3%,
+at the expense of smaller clearance. The contour controller remains the default.
 
 ![Measured ROS 2 trajectories](img/algorithm-comparison.svg)
 
-See [comparison method, results and limitations](docs/algorithm-comparison.md).
-The fixed-step experiment is separate from the ROS integration tests.
-The contour controller remains the default.
+[Comparison methodology, full results and limitations](docs/algorithm-comparison.md) ·
+[Validation history and recorded data](docs/validation.md)
 
-## Testing
+## Reproduce the tests
 
-From the repository directory, run the pure Python tests:
+From the repository directory, after building and sourcing the ROS workspace:
 
 ```bash
 python3 -m unittest discover -s test -v
-```
-
-After building and sourcing the ROS 2 workspace, the integration check
-launches the nodes and verifies the actual odometry and velocity messages:
-
-```bash
+python3 -m experiments.compare --output /tmp/san_de9_comparison
 python3 test/check_ros_demo.py
 python3 test/check_obstacle_demo.py
 python3 test/check_algorithm_comparison.py
 python3 test/check_fault_handling.py
 ```
 
-The final quality campaign passed 12 Python tests, 16 headless ROS checks
-(10 navigation and 6 fault-handling scenarios), and a separate graphical
-RViz slalom check. See [validation history and raw evidence](docs/validation.md).
+Final verification from a fresh clone: 12 unit tests, 16 headless ROS 2
+checks and four graphical RViz demonstrations passed. The results are
+simulation measurements, not certification for physical robot operation.
 
 ## References
 
 - [ROS 2 Humble documentation](https://docs.ros.org/en/humble/)
 - [ROS 2 Python publisher and subscriber tutorial](https://docs.ros.org/en/humble/Tutorials/Beginner-Client-Libraries/Writing-A-Simple-Py-Publisher-And-Subscriber.html)
 - [SZE ROS 2 course](https://sze-info.github.io/ajr/)
+
+ChatGPT contributed implementation and revisions for planar kinematics,
+navigation, simulated LiDAR, both obstacle-avoidance heuristics, visualization,
+benchmarks, fault handling, tests, documentation and demo preparation.
 
 License: [GPL-3.0](LICENSE).

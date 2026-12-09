@@ -96,3 +96,36 @@ The first graphical harness did not propagate SIGINT correctly to its
 background launch process. The disposable container was stopped; a
 foreground Python subprocess harness then passed the full graphical check,
 including clean shutdown.
+
+## Fresh-clone verification and demonstration — 2026-12-09
+
+Source revision: `a009b5c0a12f2956be940ffe2de16939cc7b4438`
+on `autonomous-navigation`. The source was cloned into a new workspace
+and built using ROS 2 Humble in isolated containers. The 12 unit tests,
+six navigation regression checks, four comparison checks and six
+fault-handling checks passed. The environment had the required ROS
+dependencies installed; installation on a blank operating system was not
+part of this campaign.
+
+The final comparison reproduced the previous single-obstacle and slalom
+path lengths to four decimal places. Sensor-fault stop observations were
+0.529 s (missing scans), 0.520 s (missing odometry), 0.526 s (replayed
+timestamp), and 0.110 s (NaN return). Both blocked-goal controllers
+stopped at the configured mission deadline.
+
+Four RViz recordings were captured from a separate Humble desktop
+container using a virtual X display. All four ended with zero linear and
+angular velocity and clean simulator, controller and RViz shutdown.
+
+| Recorded scenario | Observed outcome | Final position error |
+| --- | --- | ---: |
+| Four waypoints | 4/4 reached | 0.0461 m |
+| Slalom, contour | Reached | 0.0474 m |
+| Slalom, sector | Reached | 0.0480 m |
+| Blocked goal | Timed out | 0.8709 m |
+
+The [full demonstration](../media/navigation-demo.mp4) combines the real
+screen recordings with scene labels, trimming only initial waiting time.
+The [short preview](../img/navigation-preview.gif) is the recorded sector
+trial, cropped to the RViz canvas and played at twice the original speed.
+No trajectory was synthesized for the video or preview.
