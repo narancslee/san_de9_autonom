@@ -1,15 +1,50 @@
-# san_de9_autonom
+# Autonomous robot navigation
 
-ROS 2 Humble simulation of a differential-drive robot following multiple
-waypoints in a two-dimensional environment with static circular obstacles.
-Two reactive navigation strategies use simulated LiDAR and odometry.
-The project is a software simulation; it does not require Gazebo or a physical robot.
+Sánta Roland · Széchenyi István University (2026/27/1)
+
+Course: [Autonóm járművek és robotok programozása (GKNB_AUTM078)](https://sze-info.github.io/ajr/).
+
+[![ROS 2 Humble](https://img.shields.io/badge/ROS_2-Humble-34aec5)](https://docs.ros.org/en/humble/)
+
+**ENG:** A simulated differential-drive robot visits planar waypoints and
+avoids static circular obstacles using LiDAR and odometry. The project
+compares contour following with free-heading sector selection.
+
+**HUN:** Autonóm robot szimulációja ROS 2 környezetben. A robot síkbeli
+célpontokat keres fel és szimulált LiDAR, valamint odometria alapján kerüli
+az akadályokat. A projekt a kontúrkövetést és a szektorválasztáson alapuló
+navigációt hasonlítja össze.
 
 ![Sector navigation in RViz (2x playback)](img/navigation-preview.gif)
 
 [Full RViz demonstration (71 s, MP4)](media/navigation-demo.mp4) —
 four-waypoint route, contour and sector navigation on the same slalom
 course, and controlled stop at an unreachable goal.
+
+## Quick start: reproduce obstacle avoidance
+
+On Linux with ROS 2 Humble, colcon and the declared ROS dependencies installed:
+
+```bash
+git clone https://github.com/narancslee/san_de9_autonom.git
+cd san_de9_autonom
+bash scripts/run_demo.sh
+```
+
+The script builds a fresh temporary workspace and verifies the sector
+controller on the slalom course using the existing ROS integration observer.
+No graphical session is needed. A successful run prints `PASS` and an
+evidence directory containing the measured odometry CSV and launch log.
+The repository's original measurements remain unchanged. The script uses
+local-only DDS discovery and a separate domain by default; set
+`ROS_DOMAIN_ID` to an unused domain if needed.
+
+Verified on 2026-12-09 in an isolated ROS 2 Humble base container:
+4.7326 m travelled, 0.0480 m final error, 0.1472 m minimum clearance,
+zero guard interventions and clean node shutdown.
+
+For dependency installation and interactive RViz demonstrations, use the
+instructions below.
 
 ## Build and run
 
@@ -143,14 +178,27 @@ Final verification from a fresh clone: 12 unit tests, 16 headless ROS 2
 checks and four graphical RViz demonstrations passed. The results are
 simulation measurements, not certification for physical robot operation.
 
+## Scope
+
+This is a planar software simulation with static circular obstacles, ideal
+LiDAR and odometry, and two local navigation heuristics. It requires
+neither Gazebo nor physical hardware. There is no SLAM, global route
+planner or dynamic-obstacle prediction. The motion guard and watchdogs
+are evaluated in simulation, not certified hardware safety functions.
+A timeout does not establish that a goal is geometrically unreachable.
+
+## Documentation
+
+- [ROS 2 communication, QoS and TF](docs/ros-communication.md)
+- [Algorithm comparison and experimental method](docs/algorithm-comparison.md)
+- [Validation, measurement records and demonstrations](docs/validation.md)
+
 ## References
 
 - [ROS 2 Humble documentation](https://docs.ros.org/en/humble/)
 - [ROS 2 Python publisher and subscriber tutorial](https://docs.ros.org/en/humble/Tutorials/Beginner-Client-Libraries/Writing-A-Simple-Py-Publisher-And-Subscriber.html)
 - [SZE ROS 2 course](https://sze-info.github.io/ajr/)
 
-ChatGPT contributed implementation and revisions for planar kinematics,
-navigation, simulated LiDAR, both obstacle-avoidance heuristics, visualization,
-benchmarks, fault handling, tests, documentation and demo preparation.
+GPT-6.2 (Sol) assisted with the implementation, testing, documentation and demonstration.
 
 License: [GPL-3.0](LICENSE).
